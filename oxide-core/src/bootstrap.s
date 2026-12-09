@@ -1,11 +1,9 @@
-core::arch::global_asm!(
-    r#"
     .section .text.entry
     .globl _start
 _start:
-    # Park all harts except hart 0
-    csrr t0, mhartid
-    bnez t0, 2f
+    # OpenSBI enters in S-mode on the selected boot hart.
+    # Preserve a0 (hart ID) and a1 (device-tree address) for kmain.
+    # Secondary harts remain stopped until started through SBI HSM.
 
     # Set up the stack
     la sp, _stack_top
@@ -32,5 +30,3 @@ _stack_bottom:
     .space 4096 * 16
     .globl _stack_top
 _stack_top:
-"#
-);

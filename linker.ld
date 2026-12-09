@@ -1,7 +1,7 @@
 OUTPUT_ARCH(riscv)
 ENTRY(_start)
 
-BASE_ADDRESS = 0x80000000;   /* QEMU virt with -bios none starts here */
+BASE_ADDRESS = 0x80200000;   /* QEMU virt kernel payload, above OpenSBI firmware */
 
 SECTIONS
 {
@@ -27,6 +27,7 @@ SECTIONS
         *(.bss.stack)
         *(.bss .bss.*)
         *(.sbss .sbss.*)
+        . = ALIGN(8);       /* Bootstrap clears .bss in 8-byte stores */
         __bss_end = .;
     }
 
