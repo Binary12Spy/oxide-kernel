@@ -1,0 +1,5 @@
+# To learn more about rustfmt.toml see https://rust-lang.github.io/rustfmt
+hex_literal_case = "Upper"
+## Below options are currently nightly-only, enable once they become stable
+# wrap_comments = true
+# comment_width = 80

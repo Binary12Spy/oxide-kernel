@@ -1,0 +1,12 @@
+[package]
+name = "oxide-core"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "oxide-core"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
