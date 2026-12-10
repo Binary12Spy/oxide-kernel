@@ -11,3 +11,4 @@ test = false
 bench = false
 
 [dependencies]
+fdt = "0.1.5"

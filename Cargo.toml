@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["oxide-core"]
+members = ["oxide-core", "xtask"]
+default-members = ["xtask"]
 
 [profile.dev]
 panic = "abort"

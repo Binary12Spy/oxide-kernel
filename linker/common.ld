@@ -1,11 +1,11 @@
 OUTPUT_ARCH(riscv)
 ENTRY(_start)
 
-BASE_ADDRESS = 0x80200000;   /* QEMU virt kernel payload, above OpenSBI firmware */
-
 SECTIONS
 {
     . = BASE_ADDRESS;
+
+    __kernel_start = .;
 
     .text : {
         *(.text.entry)
@@ -30,6 +30,9 @@ SECTIONS
         . = ALIGN(8);       /* Bootstrap clears .bss in 8-byte stores */
         __bss_end = .;
     }
+
+    . = ALIGN(4K);
+    __kernel_end = .;
 
     /DISCARD/ : {
         *(.eh_frame)

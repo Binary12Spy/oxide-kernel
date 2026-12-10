@@ -34,16 +34,102 @@ pub struct TrapFrame {
     pub stval: usize,
 }
 
+impl TrapFrame {
+    pub fn cause(&self) -> TrapCause {
+        TrapCause::from_raw(self.scause)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TrapCause {
+    Exception(Exception),
+    Interrupt(Interrupt),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Exception {
+    InstructionAddressMisaligned,
+    InstructionAccessFault,
+    IllegalInstruction,
+    Breakpoint,
+    LoadAddressMisaligned,
+    LoadAccessFault,
+    StoreAddressMisaligned,
+    StoreAccessFault,
+    UserEcall,
+    SupervisorEcall,
+    InstructionPageFault,
+    LoadPageFault,
+    StorePageFault,
+    Unknown(usize),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Interrupt {
+    SupervisorSoftware,
+    SupervisorTimer,
+    SupervisorExternal,
+    Unknown(usize),
+}
+
+impl TrapCause {
+    pub fn from_raw(scause: usize) -> Self {
+        let interrupt_bit = 1usize << (usize::BITS - 1);
+        let code = scause & !interrupt_bit;
+
+        if scause & interrupt_bit != 0 {
+            Self::Interrupt(match code {
+                1 => Interrupt::SupervisorSoftware,
+                5 => Interrupt::SupervisorTimer,
+                9 => Interrupt::SupervisorExternal,
+                other => Interrupt::Unknown(other),
+            })
+        } else {
+            Self::Exception(match code {
+                0 => Exception::InstructionAddressMisaligned,
+                1 => Exception::InstructionAccessFault,
+                2 => Exception::IllegalInstruction,
+                3 => Exception::Breakpoint,
+                4 => Exception::LoadAddressMisaligned,
+                5 => Exception::LoadAccessFault,
+                6 => Exception::StoreAddressMisaligned,
+                7 => Exception::StoreAccessFault,
+                8 => Exception::UserEcall,
+                9 => Exception::SupervisorEcall,
+                12 => Exception::InstructionPageFault,
+                13 => Exception::LoadPageFault,
+                15 => Exception::StorePageFault,
+                other => Exception::Unknown(other),
+            })
+        }
+    }
+}
+
 #[unsafe(no_mangle)]
 extern "C" fn rust_trap_handler(frame: &mut TrapFrame) {
     // Inspect frame.scause.
     // Handle the event, potentially modifying the saved state.
     // Return only when it is safe to resume.
-    let frame_address = frame as *const TrapFrame as usize;
+    match frame.cause() {
+        TrapCause::Exception(Exception::Breakpoint) => {
+            crate::println!("breakpoint:{:#x}", frame.sepc);
 
-    crate::println!("frame-address: {:#x}", frame_address);
-    crate::println!("saved-sp:      {:#x}", frame.x[2]);
-    panic!("{:#x?}", frame);
+            // Controlled four-byte breakpoint test only.
+            frame.sepc += 4;
+        }
+
+        TrapCause::Interrupt(Interrupt::SupervisorTimer) => {
+            crate::timer::handle_interrupt();
+        }
+
+        TrapCause::Exception(exception) => {
+            panic!("unhandled-exception: {:?}\n{:#x?}", exception, frame);
+        }
+
+        TrapCause::Interrupt(interrupt) => {
+            panic!("unhandled-interrupt: {:?}\n{:#x?}", interrupt, frame);
+        }
+    }
 }
 
 // Tests
