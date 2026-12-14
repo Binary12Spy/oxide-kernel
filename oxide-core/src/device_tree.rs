@@ -1,5 +1,7 @@
 use core::num::NonZeroU32;
 
+use crate::memory::ReservationKind;
+
 #[derive(Debug, Clone, Copy)]
 pub struct TimebaseFrequency(NonZeroU32);
 
@@ -28,6 +30,7 @@ pub enum Error {
     MissingOrUnsupportedMemoryReg,
     MissingMemorySize,
     MemoryRangeOverflow,
+    Memory(crate::memory::Error),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -59,68 +62,65 @@ impl PlatformInfo {
     }
 }
 
-pub fn print_memory_map(tree: &fdt::Fdt<'_>) -> Result<(), Error> {
-    let mut region_found = false;
-
-    for node in tree.all_nodes() {
-        let is_memory = node
-            .property("device_type")
-            .is_some_and(|property| property.value == b"memory\0");
-
-        if !is_memory {
-            continue;
-        }
-
-        let regions = node.reg().ok_or(Error::MissingOrUnsupportedMemoryReg)?;
-
-        for region in regions {
-            let start = region.starting_address as usize as u64;
-            let size = region.size.ok_or(Error::MissingMemorySize)? as u64;
-
-            let end = start.checked_add(size).ok_or(Error::MemoryRangeOverflow)?;
-
-            let physical_region = PhysicalRegion {
-                start: PhysicalAddress(start),
-                size,
-            };
-
-            crate::println!(
-                "RAM: [{:#x}, {:#x}) - {} MiB",
-                physical_region.start.0,
-                end,
-                physical_region.size / (1_024 * 1_024),
-            );
-
-            region_found = true;
-        }
-    }
-
-    if !region_found {
-        return Err(Error::MissingMemory);
-    }
-
-    for reservation in tree.memory_reservations() {
-        let start = reservation.address() as usize as u64;
-        let size = reservation.size() as u64;
-
-        crate::println!("DTB reservation: start={:#x}, size={:#x}", start, size);
+/// Records firmware-declared reservations (`/memreserve/` and `/reserved-memory`).
+pub fn collect_firmware_reservations(
+    tree: &fdt::Fdt<'_>,
+    reservations: &mut crate::memory::Reservations,
+) -> Result<(), Error> {
+    for entry in tree.memory_reservations() {
+        reservations
+            .reserve(
+                entry.address() as usize as u64,
+                entry.size() as u64,
+                ReservationKind::Firmware,
+            )
+            .map_err(Error::Memory)?;
     }
 
     if let Some(reserved) = tree.find_node("/reserved-memory") {
         for node in reserved.children() {
-            if let Some(regions) = node.reg() {
-                for region in regions {
-                    crate::println!(
-                        "reserved-memory {}: start={:#x}, size={:?}",
-                        node.name,
-                        region.starting_address as usize,
-                        region.size
-                    );
-                }
-            } else {
-                crate::println!("reserved-memory {}: no decoded reg", node.name);
+            let Some(regions) = node.reg() else { continue };
+            for region in regions {
+                // Dynamic (size-only) nodes have no fixed address; skip regions without a size.
+                let Some(size) = region.size else { continue };
+                reservations
+                    .reserve(
+                        region.starting_address as usize as u64,
+                        size as u64,
+                        ReservationKind::Firmware,
+                    )
+                    .map_err(Error::Memory)?;
             }
         }
+    }
+
+    Ok(())
+}
+
+/// Records memory regions from all devices of type "memory"
+pub fn collect_ram_regions(
+    tree: &fdt::Fdt<'_>,
+    ram_regions: &mut crate::memory::RamRegions,
+) -> Result<(), Error> {
+    let memory_nodes = tree.all_nodes().filter(|node| {
+        node.property("device_type").and_then(|prop| prop.as_str()) == Some("memory")
+    });
+
+    for node in memory_nodes {
+        if let Some(memory_regions) = node.reg() {
+            for region in memory_regions {
+                let start = region.starting_address as u64;
+                let size = region.size.ok_or(Error::MissingMemorySize)? as u64;
+
+                ram_regions.push(start, size).map_err(Error::Memory)?;
+            }
+        } else {
+            return Err(Error::MissingOrUnsupportedMemoryReg);
+        }
+    }
+
+    if ram_regions.iter().next().is_none() {
+        return Err(Error::MissingMemory);
     }
 
     Ok(())

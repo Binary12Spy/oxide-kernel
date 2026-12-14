@@ -1,2 +1,5 @@
 [alias]
-xtask = "run --package xtask --"
+xtask = "run --target x86_64-unknown-linux-gnu --package xtask --"
+
+[build]
+target = "riscv64gc-unknown-none-elf"

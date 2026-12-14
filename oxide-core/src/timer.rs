@@ -1,7 +1,7 @@
 use core::arch::asm;
 use core::sync::atomic::{AtomicU64, Ordering};
 
-static INTERVAL_TICKS: AtomicU64 = AtomicU64::new(0);
+static TICKS_PER_SECOND: AtomicU64 = AtomicU64::new(0);
 
 fn now() -> u64 {
     let ticks: u64;
@@ -15,6 +15,18 @@ fn now() -> u64 {
     }
 
     ticks
+}
+
+fn seconds(seconds: u64) -> u64 {
+    TICKS_PER_SECOND.load(Ordering::Relaxed) * seconds
+}
+
+fn milliseconds(milliseconds: u64) -> u64 {
+    (TICKS_PER_SECOND.load(Ordering::Relaxed) / 1_000) * milliseconds
+}
+
+fn microseconds(microseconds: u64) -> u64 {
+    (TICKS_PER_SECOND.load(Ordering::Relaxed) / 1_000_000) * microseconds
 }
 
 fn set_timer(deadline: u64) {
@@ -35,7 +47,7 @@ fn set_timer(deadline: u64) {
 }
 
 fn schedule_next() {
-    let interval = INTERVAL_TICKS.load(Ordering::Relaxed);
+    let interval = milliseconds(500);
     set_timer(now() + interval);
 }
 
@@ -46,7 +58,7 @@ pub fn handle_interrupt() {
 }
 
 pub fn init(frequency: crate::device_tree::TimebaseFrequency) {
-    INTERVAL_TICKS.store(frequency.hz(), Ordering::Relaxed);
+    TICKS_PER_SECOND.store(frequency.hz(), Ordering::Relaxed);
 
     // Program a deadline before enabling delivery.
     schedule_next();
@@ -59,7 +71,7 @@ pub fn init(frequency: crate::device_tree::TimebaseFrequency) {
             options(nostack),
         );
 
-        // sstatus.SIE: globally enable supervisor interupts.
+        // sstatus.SIE: globally enable supervisor interrupts.
         asm!("csrsi sstatus, 2", options(nostack),);
     }
 }

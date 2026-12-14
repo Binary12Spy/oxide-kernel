@@ -2,7 +2,9 @@
     .globl _start
 _start:
     # OpenSBI enters in S-mode on the selected boot hart.
-    # Preserve a0 (hart ID) and a1 (device-tree address) for kmain.
+    # It places the hart ID in a0 and the DTB physical address in a1 —
+    # exactly the C ABI argument registers that kmain(hart_id, dtb_address) expects.
+    # We must not clobber them before the call; only t0/t1 are used below.
     # Secondary harts remain stopped until started through SBI HSM.
 
     # Set up the stack

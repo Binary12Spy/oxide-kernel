@@ -1,0 +1,17 @@
+{
+    "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
+    "version": "0.2",
+    "dictionaryDefinitions": [
+        {
+            "name": "project-words",
+            "path": "./.config/cspell/project-words.txt",
+            "addWords": true
+        },
+        {
+            "name": "asm-words",
+            "path": "./.config/cspell/asm-words.txt",
+            "addWords": true
+        }
+    ],
+    "dictionaries": ["project-words", "asm-words"]
+}

@@ -42,17 +42,6 @@ The xtask sets that variable automatically. The workspace no longer defaults to
 cross-compilation so that the xtask and its tests build for the host. For a direct
 kernel build, use `cargo build -p oxide-core --target riscv64gc-unknown-none-elf`.
 
-### Zed editor
-
-`.zed/settings.json` overrides rust-analyzer's check command to check `xtask`
-(and its tests) on the host and `oxide-core` for RISC-V. This prevents host-compiler
-errors about RISC-V registers in editor diagnostics. It requires `sh` and Cargo
-on the editor's PATH. Restart the Rust language server after changing the settings.
-
-This configures compiler diagnostics, not per-crate semantic-analysis targets;
-target-specific `cfg` analysis may still need additional configuration as the
-kernel grows.
-
 ### VisionFive 2 status
 
 The VisionFive 2 linker configuration is a **placeholder**, not a verified board
@@ -61,6 +50,69 @@ OpenSBI/U-Boot memory reservations and choose a safe kernel load address before
 booting. Console compatibility and the bootloader handoff also remain unverified.
 `xtask run` supports QEMU only; board boot scripts and SD-card images are not yet
 provided.
+
+## Roadmap
+
+Target: QEMU `virt` (RV64GC, OpenSBI, S-mode). Board ports come later.
+
+### Phase 0: Boot and bring-up
+- [x] Entry in assembly: stack setup, `.bss` clearing, jump to `kmain`
+- [x] Multi-platform linker scripts (`qemu-virt`, provisional `visionfive2`)
+- [x] `xtask` build/run tooling (ELF + raw binary)
+- [x] SBI console (`print!`/`println!`)
+- [x] Panic handler
+
+### Phase 1: Traps and time
+- [x] Trap entry/exit with full `TrapFrame` save/restore
+- [x] Decode `scause` into exceptions and interrupts
+- [x] Breakpoint handling (`ebreak` round-trip)
+- [x] Timer interrupts with SBI `TIME` (period from DTB `timebase-frequency`)
+- [ ] Stack-overflow detection (guard page, once paging exists)
+- [ ] Correct `sepc` advance for compressed (2-byte) instructions
+
+### Phase 2: Discovery and physical memory
+- [x] Parse the firmware DTB (`fdt` crate)
+- [x] Read RAM regions, `/memreserve/` entries and `/reserved-memory`
+- [x] Collect RAM regions into a fixed-size table (no heap yet)
+- [x] Record reservations: kernel image, DTB blob, firmware regions
+- [x] Physical frame allocator: bump allocator (4 KiB pages)
+- [ ] Frame `free` support (free list or bitmap)
+- [x] Boot self-test: exhaust the bump allocator; check alignment, ordering and that reservations are never handed out
+- [ ] Self-test `free`: allocate/free/reallocate frames
+
+### Phase 3: Kernel heap
+- [ ] Spinlock (`AtomicBool`) and interrupt-safe locking
+- [ ] `#[global_allocator]` backed by the frame allocator
+- [ ] Enable `extern crate alloc` (`Box`, `Vec`, `BTreeMap`)
+
+### Phase 4: Virtual memory (Sv39)
+- [ ] Page-table types and a mapping API (map/unmap/translate)
+- [ ] Kernel address space: identity map, then a higher-half kernel
+- [ ] Map sections with correct permissions (`R-X` text, `R--` rodata, `RW-` data)
+- [ ] Enable `satp`, `sfence.vma`, page-fault diagnostics
+
+### Phase 5: Devices
+- [ ] Direct NS16550A UART driver (replace SBI console)
+- [ ] PLIC: external interrupts, UART receive interrupts
+- [ ] Virtio-mmio discovery from the DTB
+- [ ] virtio-blk driver
+
+### Phase 6: Multitasking
+- [ ] Kernel threads with context switching
+- [ ] Preemptive round-robin scheduler driven by the timer
+- [ ] Secondary harts with SBI HSM; per-hart data via `tp`
+- [ ] SMP-safe locking and IPIs
+
+### Phase 7: User space
+- [ ] U-mode switch with separate kernel stack per task
+- [ ] System call interface (`ecall` from U-mode)
+- [ ] ELF loader
+- [ ] First user program (`init`)
+
+### Phase 8: Storage and beyond
+- [ ] VFS layer and a simple filesystem
+- [ ] Pipes, signals, a shell
+- [ ] Verified VisionFive 2 port
 
 ## License
 

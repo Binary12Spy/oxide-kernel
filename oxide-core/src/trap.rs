@@ -20,14 +20,81 @@ pub fn init() {
     }
 }
 
+// On RV64 this is 256 bytes
+#[repr(C, align(16))]
+#[derive(Debug)]
+pub struct GeneralPurposeRegisters {
+    /// ABI: `zero`, Hardware: `x0` — hardwired zero; saved for layout uniformity.
+    pub zero: usize,
+    /// ABI: `ra`, Hardware: `x1` — return address.
+    pub return_address: usize,
+    /// ABI: `sp`, Hardware: `x2` — interrupted stack pointer (reconstructed in trap.s).
+    pub stack_pointer: usize,
+    /// ABI: `gp`, Hardware: `x3` — global pointer (points into .data/.bss).
+    pub global_pointer: usize,
+    /// ABI: `tp`, Hardware: `x4` — thread pointer (points to per-hart/thread-local storage).
+    pub thread_pointer: usize,
+    /// ABI: `t0`, Hardware: `x5` — temporary 0 / alternate link register.
+    pub temporary0: usize,
+    /// ABI: `t1`, Hardware: `x6` — temporary 1.
+    pub temporary1: usize,
+    /// ABI: `t2`, Hardware: `x7` — temporary 2.
+    pub temporary2: usize,
+    /// ABI: `s0` / `fp`, Hardware: `x8` — saved 0 / frame pointer.
+    pub saved0: usize,
+    /// ABI: `s1`, Hardware: `x9` — saved 1.
+    pub saved1: usize,
+    /// ABI: `a0`, Hardware: `x10` — argument 0 / return value.
+    pub argument0: usize,
+    /// ABI: `a1`, Hardware: `x11` — argument 1 / return value.
+    pub argument1: usize,
+    /// ABI: `a2`, Hardware: `x12` — argument 2.
+    pub argument2: usize,
+    /// ABI: `a3`, Hardware: `x13` — argument 3.
+    pub argument3: usize,
+    /// ABI: `a4`, Hardware: `x14` — argument 4.
+    pub argument4: usize,
+    /// ABI: `a5`, Hardware: `x15` — argument 5.
+    pub argument5: usize,
+    /// ABI: `a6`, Hardware: `x16` — argument 6.
+    pub argument6: usize,
+    /// ABI: `a7`, Hardware: `x17` — argument 7 / SBI call identifier.
+    pub argument7: usize,
+    /// ABI: `s2`, Hardware: `x18` — saved 2.
+    pub saved2: usize,
+    /// ABI: `s3`, Hardware: `x19` — saved 3.
+    pub saved3: usize,
+    /// ABI: `s4`, Hardware: `x20` — saved 4.
+    pub saved4: usize,
+    /// ABI: `s5`, Hardware: `x21` — saved 5.
+    pub saved5: usize,
+    /// ABI: `s6`, Hardware: `x22` — saved 6.
+    pub saved6: usize,
+    /// ABI: `s7`, Hardware: `x23` — saved 7.
+    pub saved7: usize,
+    /// ABI: `s8`, Hardware: `x24` — saved 8.
+    pub saved8: usize,
+    /// ABI: `s9`, Hardware: `x25` — saved 9.
+    pub saved9: usize,
+    /// ABI: `s10`, Hardware: `x26` — saved 10.
+    pub saved10: usize,
+    /// ABI: `s11`, Hardware: `x27` — saved 11.
+    pub saved11: usize,
+    /// ABI: `t3`, Hardware: `x28` — temporary 3.
+    pub temporary3: usize,
+    /// ABI: `t4`, Hardware: `x29` — temporary 4.
+    pub temporary4: usize,
+    /// ABI: `t5`, Hardware: `x30` — temporary 5.
+    pub temporary5: usize,
+    /// ABI: `t6`, Hardware: `x31` — temporary 6.
+    pub temporary6: usize,
+}
+
 // On RV64 this is 288 bytes
 #[repr(C, align(16))]
 #[derive(Debug)]
 pub struct TrapFrame {
-    /// General purpose registers, indexed bt architectural number.
-    /// x[0] is always zero, x[2] holds the interrupted stack pointer.
-    pub x: [usize; 32],
-
+    pub general_purpose: GeneralPurposeRegisters,
     pub sepc: usize,
     pub sstatus: usize,
     pub scause: usize,
@@ -107,7 +174,6 @@ impl TrapCause {
 
 #[unsafe(no_mangle)]
 extern "C" fn rust_trap_handler(frame: &mut TrapFrame) {
-    // Inspect frame.scause.
     // Handle the event, potentially modifying the saved state.
     // Return only when it is safe to resume.
     match frame.cause() {
