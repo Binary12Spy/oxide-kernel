@@ -68,17 +68,18 @@ Target: QEMU `virt` (RV64GC, OpenSBI, S-mode). Board ports come later.
 - [x] Breakpoint handling (`ebreak` round-trip)
 - [x] Timer interrupts with SBI `TIME` (period from DTB `timebase-frequency`)
 - [ ] Stack-overflow detection (guard page, once paging exists)
-- [ ] Correct `sepc` advance for compressed (2-byte) instructions
+- [x] Correct `sepc` advance for compressed (2-byte) instructions
 
 ### Phase 2: Discovery and physical memory
 - [x] Parse the firmware DTB (`fdt` crate)
 - [x] Read RAM regions, `/memreserve/` entries and `/reserved-memory`
 - [x] Collect RAM regions into a fixed-size table (no heap yet)
 - [x] Record reservations: kernel image, DTB blob, firmware regions
-- [x] Physical frame allocator: bump allocator (4 KiB pages)
-- [ ] Frame `free` support (free list or bitmap)
-- [x] Boot self-test: exhaust the bump allocator; check alignment, ordering and that reservations are never handed out
-- [ ] Self-test `free`: allocate/free/reallocate frames
+- [x] Physical frame allocator: bitmap allocator (4 KiB pages)
+- [x] Frame `free` support (bitmap, with double-free detection)
+- [x] Boot self-test: exhaust the allocator; check alignment, ordering and that reservations are never handed out
+- [x] Self-test `free`: allocate/free/reallocate frames
+- [ ] Move the pure memory logic (reservations, RAM regions, bitmap) into a host-testable `no_std` crate for real unit tests
 
 ### Phase 3: Kernel heap
 - [ ] Spinlock (`AtomicBool`) and interrupt-safe locking

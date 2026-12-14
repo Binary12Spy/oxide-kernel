@@ -3,9 +3,9 @@
 #![no_std]
 #![no_main]
 
+mod bitmap_allocator;
 mod console;
 mod device_tree;
-mod frame_allocator;
 mod memory;
 mod panic;
 mod timer;
@@ -56,34 +56,13 @@ pub extern "C" fn kmain(hart_id: usize, dtb_address: usize) -> ! {
         println!("ram-region:range_[{:#x},{:#x})", region.start, region.end)
     }
 
-    let mut frame_allocator =
-        frame_allocator::BumpAllocator::new(&ram_regions, &memory_reservations);
-    let mut first: Option<u64> = None;
-    let mut previous: Option<u64> = None;
-    let mut count = 0;
-    loop {
-        match frame_allocator.alloc() {
-            None => break,
-            Some(frame) => {
-                first.get_or_insert(frame);
-                assert!(previous.is_none_or(|previous| frame > previous));
-                assert!(frame % memory::PAGE_SIZE == 0);
-                assert!(!memory_reservations.overlaps(frame, frame + memory::PAGE_SIZE));
-                previous = Some(frame);
-                count += 1;
-            }
-        }
-    }
-    println!(
-        "memory-exhaustion:first_{:#x?}|last_{:#x?}|count_{}",
-        first, previous, count
-    );
-    // while let Some(allocated_memory) = frame_allocator.alloc() {
-    //     assert!(allocated_memory % memory::PAGE_SIZE == 0);
-    //     assert!(
-    //         !memory_reservations.overlaps(allocated_memory, allocated_memory + memory::PAGE_SIZE)
-    //     );
-    // }
+    static mut BITMAP_ALLOCATOR: bitmap_allocator::BitmapAllocator =
+        bitmap_allocator::BitmapAllocator::new();
+    let allocator = unsafe { &mut *core::ptr::addr_of_mut!(BITMAP_ALLOCATOR) };
+    allocator.init(&ram_regions, &memory_reservations);
+    println!("memory-free-frames:{}", allocator.free_count());
+
+    allocator.self_test(&ram_regions, &memory_reservations);
 
     let platform_info = device_tree::PlatformInfo::from_fdt(&device_tree)
         .expect("missing or invalid platform information");
@@ -96,16 +75,45 @@ pub extern "C" fn kmain(hart_id: usize, dtb_address: usize) -> ! {
     timer::init(platform_info.timebase_frequency);
 
     println!("oxide-kernel:starting");
-    // println!("boot-hart_id:{}", hart_id);
-    // println!("device-tree-address:{:#x}", dtb_address);
+    println!("boot-hart_id:{}", hart_id);
+    println!("device-tree-address:{:#x}", dtb_address);
 
-    // Breakpoint test
-    // unsafe {
-    //     asm!(".option push", ".option norvc", "ebreak", ".option pop",);
-    // }
-    // println!("breakpoint:returned");
+    breakpoint_self_test();
 
     loop {
         unsafe { asm!("wfi") };
     }
+}
+
+/// Checks that `ebreak` resumes correctly for both instruction lengths.
+/// A marker instruction after each `ebreak` is skipped if the trap handler
+/// advances `sepc` too far, so a wrong length is detected.
+fn breakpoint_self_test() {
+    let mut flag: usize = 0;
+    unsafe {
+        asm!(
+            ".option push",
+            ".option norvc",
+            "ebreak",
+            "li {flag}, 1",
+            ".option pop",
+            flag = inout(reg) flag,
+        );
+    }
+    assert_eq!(flag, 1);
+    println!("breakpoint:returned");
+
+    flag = 0;
+    unsafe {
+        asm!(
+            ".option push",
+            ".option rvc",
+            "ebreak",
+            "li {flag}, 1",
+            ".option pop",
+            flag = inout(reg) flag,
+        );
+    }
+    assert_eq!(flag, 1);
+    println!("compressed-breakpoint:returned");
 }

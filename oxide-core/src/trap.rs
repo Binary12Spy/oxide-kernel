@@ -179,9 +179,7 @@ extern "C" fn rust_trap_handler(frame: &mut TrapFrame) {
     match frame.cause() {
         TrapCause::Exception(Exception::Breakpoint) => {
             crate::println!("breakpoint:{:#x}", frame.sepc);
-
-            // Controlled four-byte breakpoint test only.
-            frame.sepc += 4;
+            frame.sepc += instruction_length(frame.sepc);
         }
 
         TrapCause::Interrupt(Interrupt::SupervisorTimer) => {
@@ -198,8 +196,20 @@ extern "C" fn rust_trap_handler(frame: &mut TrapFrame) {
     }
 }
 
+fn instruction_length(address: usize) -> usize {
+    let address_pointer = address as *const u16;
+    let instruction_value = unsafe { address_pointer.read() };
+
+    if instruction_value & 0b11 == 0b11 {
+        4usize
+    } else {
+        2usize
+    }
+}
+
 // Tests
 const _: () = {
+    assert!(core::mem::size_of::<GeneralPurposeRegisters>() == 256);
     assert!(core::mem::size_of::<TrapFrame>() == 288);
     assert!(core::mem::align_of::<TrapFrame>() == 16);
     assert!(core::mem::offset_of!(TrapFrame, sepc) == 256);
