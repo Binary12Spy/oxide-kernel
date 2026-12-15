@@ -1,4 +1,5 @@
 xtask
+physmem
 timebase
 memreserve
 sepc
@@ -6,3 +7,5 @@ sstatus
 scause
 stval
 cpus
+riscv
+thiserror

@@ -1,8 +1,13 @@
+//cspell: ignore eusize
+
 use core::fmt::{self, Write};
 
+#[allow(unused_variables)]
 fn write_byte(byte: u8) -> fmt::Result {
-    let error: isize;
+    #[allow(unused_mut)]
+    let mut error: isize = 0;
 
+    #[cfg(target_arch = "riscv64")]
     unsafe {
         core::arch::asm!(
             "ecall",

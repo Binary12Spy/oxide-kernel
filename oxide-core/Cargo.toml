@@ -1,8 +1,7 @@
 [package]
 name = "oxide-core"
-version = "0.1.0"
-edition = "2024"
-license = "GPL-3.0-or-later"
+edition.workspace = true
+license.workspace = true
 
 [[bin]]
 name = "oxide-core"
@@ -11,4 +10,5 @@ test = false
 bench = false
 
 [dependencies]
+oxide-physmem.workspace = true
 fdt = "0.1.5"

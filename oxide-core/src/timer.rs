@@ -29,9 +29,12 @@ fn microseconds(microseconds: u64) -> u64 {
     (TICKS_PER_SECOND.load(Ordering::Relaxed) / 1_000_000) * microseconds
 }
 
+#[allow(unused_variables)]
 fn set_timer(deadline: u64) {
-    let error: isize;
+    #[allow(unused_mut)]
+    let mut error: isize = 0;
 
+    #[cfg(target_arch = "riscv64")]
     unsafe {
         asm!(
             "ecall",

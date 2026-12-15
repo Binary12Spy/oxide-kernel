@@ -32,6 +32,7 @@
         devShells.default = pkgs.mkShell {
           packages = [
             rustToolchain
+            pkgs.cargo-nextest
             pkgs.qemu
           ];
         };
